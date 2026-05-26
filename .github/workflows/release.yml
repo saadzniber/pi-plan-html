@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch: {}
 
 jobs:
   publish:
@@ -18,11 +19,29 @@ jobs:
           node-version: "20"
           registry-url: "https://registry.npmjs.org"
       - run: npm install
-      - name: Publish pi-plan-html
-        run: npm publish --workspace pi-plan-html --provenance --access public
+
+      - name: Publish pi-plan-html (skip if already published)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: Publish plan-html-cli
-        run: npm publish --workspace plan-html-cli --provenance --access public
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::NPM_TOKEN secret is not set. Add it under repo Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          VERSION=$(node -p "require('./packages/pi-plan-html/package.json').version")
+          if npm view "pi-plan-html@${VERSION}" version >/dev/null 2>&1; then
+            echo "pi-plan-html@${VERSION} already published — skipping."
+          else
+            npm publish --workspace pi-plan-html --provenance --access public
+          fi
+
+      - name: Publish plan-html-cli (skip if already published)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./packages/plan-html-cli/package.json').version")
+          if npm view "plan-html-cli@${VERSION}" version >/dev/null 2>&1; then
+            echo "plan-html-cli@${VERSION} already published — skipping."
+          else
+            npm publish --workspace plan-html-cli --provenance --access public
+          fi
