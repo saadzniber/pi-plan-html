@@ -1,19 +1,68 @@
 {
-  "title": "Plan Cancelled",
-  "context": "No implementation plan will be proposed for the previous request. Waiting for the next instruction.",
+  "title": "Showcase Plan",
+  "context": "A demo plan that exercises every component the design system supports — mockups in all four frames, mermaid diagrams (now zoomable), callouts, code, and risks/open-questions with per-item comment threads. Use this as the canonical fixture for visual regression checks.",
   "header_chips": [
-    {
-      "label": "cancelled",
-      "tone": "warn"
-    }
+    { "label": "scope: demo", "tone": "info" },
+    { "label": "blast radius: docs only", "tone": "ok" },
+    { "label": "complexity: low", "tone": "accent" }
   ],
   "steps": [
     {
-      "key": "cancel",
-      "title": "Cancel current plan",
-      "body": "The previous detached notes UI fix plan is cancelled. No files will be changed.",
-      "files": [],
-      "verification": "No action required."
+      "key": "model-changes",
+      "title": "Introduce a Workspace model",
+      "body": "Add a `Workspace` model that scopes notes and meetings. Keep it backwards-compatible: a default workspace is created for existing data so old rows continue to load.\n\nThree fields matter for v1:\n\n- `id` — UUID, primary key\n- `name` — short display name\n- `archived` — boolean flag\n\n| Field | Type | Notes |\n|---|---|---|\n| id | UUID | primary key |\n| name | string | indexed |\n| archived | bool | default false |",
+      "files": ["src/db/schema.ts", "src/models/Workspace.ts", "src/migrations/0042_workspace.sql"],
+      "callouts": [
+        { "tone": "warn", "title": "Migration order", "body": "The default workspace row must exist **before** the not-null FK on `note.workspace_id` is added." },
+        { "tone": "ok", "title": "Backwards compatibility", "body": "Old API clients that don't send `workspace_id` get assigned to the default workspace." }
+      ],
+      "code": [
+        { "lang": "ts", "label": "src/models/Workspace.ts", "source": "export interface Workspace {\n  id: string;\n  name: string;\n  archived: boolean;\n  createdAt: Date;\n}\n\nexport const DEFAULT_WORKSPACE_ID = \"00000000-0000-0000-0000-000000000000\";" }
+      ],
+      "diagram": "erDiagram\n  WORKSPACE ||--o{ NOTE : contains\n  WORKSPACE ||--o{ MEETING : contains\n  WORKSPACE {\n    text id\n    text name\n    bool archived\n    datetime createdAt\n  }\n  NOTE {\n    text id\n    text workspaceId\n    text body\n  }\n  MEETING {\n    text id\n    text workspaceId\n    text title\n    datetime startedAt\n  }",
+      "verification": "Create + load a workspace in a unit test. Run the migration on a copy of prod and verify all existing notes are assigned to the default workspace."
+    },
+    {
+      "key": "settings-ui",
+      "title": "Workspace picker in the settings screen",
+      "body": "Add a workspace picker to the existing settings screen. The list shows all workspaces, grouped by active/archived, and lets the user rename or archive a workspace inline.",
+      "files": ["src/ui/SettingsView.tsx", "src/ui/WorkspacePicker.tsx"],
+      "mockup": {
+        "frame": "browser",
+        "title": "app.example.com/settings/workspaces",
+        "html": "<nav class=\"row\"><a href=\"#\">Account</a><a href=\"#\">Notifications</a><a href=\"#\" aria-current=\"page\">Workspaces</a><span class=\"spacer\"></span><span class=\"pill primary\">Pro</span></nav><main><section><h2>Your workspaces</h2><p class=\"muted\">Notes and meetings are scoped to a workspace. Switch between them from the top-left.</p><div class=\"card row\"><div class=\"avatar\">PE</div><div class=\"col tight\"><strong>Personal</strong><span class=\"muted\">12 notes · 3 meetings</span></div><span class=\"spacer\"></span><span class=\"pill success\">active</span><button data-variant=\"ghost\" data-icon-only>⋯</button></div><div class=\"card row\"><div class=\"avatar\" style=\"background:linear-gradient(135deg,#34d399,#16a34a)\">WK</div><div class=\"col tight\"><strong>Work — Acme</strong><span class=\"muted\">48 notes · 22 meetings</span></div><span class=\"spacer\"></span><span class=\"pill\">archived</span><button data-variant=\"ghost\" data-icon-only>⋯</button></div><div class=\"divider\"></div><button data-variant=\"primary\">+ New workspace</button></section></main>"
+      },
+      "verification": "Open the settings screen. Create a workspace, rename it, archive it, restore it. All persist after reload."
+    },
+    {
+      "key": "mobile-switcher",
+      "title": "Mobile workspace switcher",
+      "body": "On mobile, the workspace switcher lives in the slide-out sidebar. Show the workspace name at the top, with a one-tap switch to recently used workspaces.",
+      "files": ["src/ui/mobile/Sidebar.tsx"],
+      "mockup": {
+        "frame": "phone",
+        "title": "Sidebar",
+        "html": "<header><div class=\"avatar sm\">PE</div><strong>Personal</strong><span class=\"spacer\"></span><button data-variant=\"ghost\" data-icon-only>×</button></header><main><section><h4>Switch workspace</h4><div class=\"col\"><div class=\"card row\"><div class=\"avatar sm\" style=\"background:linear-gradient(135deg,#34d399,#16a34a)\">WK</div><div><strong>Work — Acme</strong><div class=\"muted\">last used Tuesday</div></div></div><div class=\"card row\"><div class=\"avatar sm\" style=\"background:linear-gradient(135deg,#fb923c,#dc2626)\">SI</div><div><strong>Side project</strong><div class=\"muted\">last used 2 weeks ago</div></div></div></div></section><section><h4>Account</h4><nav class=\"col\"><a href=\"#\">Settings</a><a href=\"#\">Help</a><a href=\"#\">Log out</a></nav></section></main>"
+      },
+      "verification": "On a real phone or DevTools device emulator, open the sidebar and switch workspaces. The active workspace persists after closing the app."
+    },
+    {
+      "key": "background-sync",
+      "title": "Background sync queue",
+      "body": "Writes go through a per-workspace queue so a flaky network doesn't lose data. Failures retry with backoff; the user sees a single pill in the status bar when sync is behind.",
+      "files": ["src/sync/Queue.ts", "src/sync/Worker.ts"],
+      "diagram": "sequenceDiagram\n  participant UI\n  participant Q as Queue\n  participant W as Worker\n  participant API\n  UI->>Q: enqueue(write)\n  Q-->>UI: ack (local)\n  W->>Q: peek\n  W->>API: POST /writes\n  API-->>W: 200 OK\n  W->>Q: ack(id)\n  Note over W,API: on failure: backoff 2x up to 5min",
+      "verification": "Disconnect WiFi mid-write. Reconnect. The queue drains within a minute and the status pill turns green."
     }
+  ],
+  "risks": [
+    "Default workspace ID collides with a real workspace UUID. **Mitigation**: reserve the all-zeros UUID via a DB constraint.",
+    "Renaming a workspace mid-flight while syncs are in progress could write to the wrong name field. Per-workspace queue serializes this.",
+    "On very low-end Android devices the slide-out sidebar animation drops frames during the workspace list query."
+  ],
+  "open_questions": [
+    "Should archived workspaces be hidden from search by default?",
+    "Do we need per-workspace member roles in v1, or is single-user fine?",
+    "What's the migration story for users with > 1000 notes in their only workspace?"
   ]
 }

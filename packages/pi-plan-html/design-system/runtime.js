@@ -44,7 +44,7 @@
   function renderCommentBlock(section) {
     const key = section.getAttribute("data-step-key");
     const list = comments[key] || [];
-    const block = section.querySelector(".plan-comments");
+    const block = section.querySelector(":scope > .plan-comments");
     if (!block) return;
     const ul = block.querySelector(".plan-comments__list");
     ul.innerHTML = "";
@@ -65,7 +65,7 @@
       ul.appendChild(li);
     });
     // Button count
-    const btn = section.querySelector(".comment-btn");
+    const btn = section.querySelector(":scope > .plan-panel__item-head > .comment-btn, :scope > .plan-section__head .comment-btn, :scope > .comment-btn");
     if (btn) btn.setAttribute("data-count", String(list.length));
   }
 
@@ -87,15 +87,21 @@
 
   function wireSection(section) {
     const key = section.getAttribute("data-step-key");
+    const isPanelItem = section.classList.contains("plan-panel__item");
+    const placeholder = isPanelItem
+      ? (section.closest(".plan-panel--risks")
+          ? "Comment on this risk — how do you want to mitigate it?"
+          : "Answer this question…")
+      : "Add a comment to this section…";
 
     // The comment block is added once
-    if (!section.querySelector(".plan-comments")) {
+    if (!section.querySelector(":scope > .plan-comments")) {
       const block = document.createElement("div");
       block.className = "plan-comments";
       block.innerHTML = `
         <ul class="plan-comments__list"></ul>
         <form class="plan-comments__form" data-step-key="${key}">
-          <textarea placeholder="Add a comment to this section…" rows="2"></textarea>
+          <textarea placeholder="${placeholder}" rows="2"></textarea>
           <button type="submit">Add</button>
         </form>`;
       section.appendChild(block);
@@ -114,11 +120,11 @@
       });
     }
 
-    const btn = section.querySelector(".comment-btn");
+    const btn = section.querySelector(":scope > .plan-panel__item-head > .comment-btn, :scope > .plan-section__head .comment-btn, :scope > .comment-btn");
     if (btn && !btn.dataset.bound) {
       btn.dataset.bound = "1";
       btn.addEventListener("click", () => {
-        const block = section.querySelector(".plan-comments");
+        const block = section.querySelector(":scope > .plan-comments");
         block.classList.toggle("open");
         if (block.classList.contains("open")) {
           const ta = block.querySelector("textarea");
@@ -147,6 +153,158 @@
     });
     const btn = $("#toggle-all-comments");
     if (btn) btn.textContent = anyOpen ? "Show all" : "Hide all";
+  }
+
+  // ---------- Diagram zoom modal ----------
+  //
+  // Single shared modal. Each .plan-diagram gets a small "Expand" button
+  // that pulls the SVG into the modal viewport and lets the user
+  // wheel-zoom + drag-pan.
+  let diagramModal = null;
+  const diagramZoomState = { scale: 1, x: 0, y: 0, dragging: false, lastX: 0, lastY: 0 };
+
+  function ensureDiagramModal() {
+    if (diagramModal) return diagramModal;
+    const root = document.createElement("div");
+    root.className = "diagram-modal";
+    root.innerHTML = `
+      <div class="diagram-modal__stage" role="dialog" aria-modal="true" aria-label="Diagram fullscreen">
+        <div class="diagram-modal__head">
+          <span class="diagram-modal__label">diagram</span>
+          <span class="spacer"></span>
+          <button type="button" class="diagram-modal__btn" data-act="zoom-out">−</button>
+          <button type="button" class="diagram-modal__btn" data-act="reset">100%</button>
+          <button type="button" class="diagram-modal__btn" data-act="zoom-in">+</button>
+          <button type="button" class="diagram-modal__btn diagram-modal__close" data-act="close" aria-label="Close">×</button>
+        </div>
+        <div class="diagram-modal__viewport">
+          <div class="diagram-modal__inner"></div>
+          <div class="diagram-modal__hint">scroll to zoom · drag to pan · ESC to close</div>
+        </div>
+      </div>`;
+    document.body.appendChild(root);
+
+    const stage = root.querySelector(".diagram-modal__stage");
+    const viewport = root.querySelector(".diagram-modal__viewport");
+    const inner = root.querySelector(".diagram-modal__inner");
+
+    function apply() {
+      inner.style.transform =
+        `translate(${diagramZoomState.x}px, ${diagramZoomState.y}px) scale(${diagramZoomState.scale})`;
+      const reset = stage.querySelector('[data-act="reset"]');
+      if (reset) reset.textContent = Math.round(diagramZoomState.scale * 100) + "%";
+    }
+
+    function setScale(s, cx, cy) {
+      const prev = diagramZoomState.scale;
+      const next = Math.max(0.3, Math.min(8, s));
+      if (next === prev) return;
+      // Zoom around point (cx, cy) relative to viewport
+      const rect = viewport.getBoundingClientRect();
+      const vx = (cx == null ? rect.width / 2 : cx - rect.left);
+      const vy = (cy == null ? rect.height / 2 : cy - rect.top);
+      diagramZoomState.x = vx - (vx - diagramZoomState.x) * (next / prev);
+      diagramZoomState.y = vy - (vy - diagramZoomState.y) * (next / prev);
+      diagramZoomState.scale = next;
+      apply();
+    }
+
+    function reset() {
+      diagramZoomState.scale = 1;
+      diagramZoomState.x = 0;
+      diagramZoomState.y = 0;
+      apply();
+    }
+
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = Math.exp(-e.deltaY * 0.0015);
+      setScale(diagramZoomState.scale * factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    viewport.addEventListener("pointerdown", (e) => {
+      diagramZoomState.dragging = true;
+      diagramZoomState.lastX = e.clientX;
+      diagramZoomState.lastY = e.clientY;
+      viewport.classList.add("panning");
+      viewport.setPointerCapture(e.pointerId);
+    });
+    viewport.addEventListener("pointermove", (e) => {
+      if (!diagramZoomState.dragging) return;
+      diagramZoomState.x += e.clientX - diagramZoomState.lastX;
+      diagramZoomState.y += e.clientY - diagramZoomState.lastY;
+      diagramZoomState.lastX = e.clientX;
+      diagramZoomState.lastY = e.clientY;
+      apply();
+    });
+    function endDrag(e) {
+      if (!diagramZoomState.dragging) return;
+      diagramZoomState.dragging = false;
+      viewport.classList.remove("panning");
+      try { viewport.releasePointerCapture(e.pointerId); } catch {}
+    }
+    viewport.addEventListener("pointerup", endDrag);
+    viewport.addEventListener("pointercancel", endDrag);
+    viewport.addEventListener("pointerleave", endDrag);
+
+    stage.querySelector('[data-act="close"]').addEventListener("click", closeDiagramModal);
+    stage.querySelector('[data-act="reset"]').addEventListener("click", reset);
+    stage.querySelector('[data-act="zoom-in"]').addEventListener("click",
+      () => setScale(diagramZoomState.scale * 1.2));
+    stage.querySelector('[data-act="zoom-out"]').addEventListener("click",
+      () => setScale(diagramZoomState.scale / 1.2));
+
+    // Click backdrop to close
+    root.addEventListener("click", (e) => { if (e.target === root) closeDiagramModal(); });
+    document.addEventListener("keydown", (e) => {
+      if (root.classList.contains("open") && e.key === "Escape") closeDiagramModal();
+    });
+
+    diagramModal = root;
+    diagramModal._inner = inner;
+    diagramModal._labelEl = root.querySelector(".diagram-modal__label");
+    diagramModal._reset = reset;
+    return diagramModal;
+  }
+
+  function openDiagramModal(svg, label) {
+    const modal = ensureDiagramModal();
+    modal._inner.innerHTML = "";
+    // Clone the SVG so removing the modal doesn't strip it from the source diagram
+    const clone = svg.cloneNode(true);
+    clone.removeAttribute("style"); // reset any inline width/height
+    clone.style.maxWidth = "none";
+    clone.style.height = "auto";
+    modal._inner.appendChild(clone);
+    modal._labelEl.textContent = label || "diagram";
+    modal._reset();
+    modal.classList.add("open");
+  }
+
+  function closeDiagramModal() {
+    if (diagramModal) diagramModal.classList.remove("open");
+  }
+
+  function wireDiagramZoom() {
+    $$(".plan-diagram").forEach((wrap) => {
+      if (wrap.dataset.zoomBound) return;
+      wrap.dataset.zoomBound = "1";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "plan-diagram__zoom";
+      btn.title = "View fullscreen";
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>expand</span>`;
+      wrap.appendChild(btn);
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const svg = wrap.querySelector("svg");
+        if (!svg) return;
+        // Find the step title for a friendly label
+        const section = wrap.closest(".plan-section");
+        const title = section ? (section.querySelector(".plan-section__title") || {}).textContent : "";
+        openDiagramModal(svg, title || "diagram");
+      });
+    });
   }
 
   // ---------- Code copy buttons ----------
@@ -179,19 +337,55 @@
     lines.push(`_Generated: ${new Date().toISOString()}_`);
     lines.push("");
     let any = false;
+    function pushList(arr) {
+      arr.forEach(c => lines.push(`- ${c.text.replace(/\n/g, "\n  ")}`));
+    }
+
+    // Steps
     (meta.steps || []).forEach((step, idx) => {
       const arr = comments[step.key] || [];
       if (!arr.length) return;
       any = true;
       lines.push(`## Step ${idx + 1} — ${step.title}`);
-      arr.forEach(c => lines.push(`- ${c.text.replace(/\n/g, "\n  ")}`));
+      pushList(arr);
       lines.push("");
     });
+
+    // Risks — answers/mitigations
+    const risks = meta.risks || [];
+    const riskItems = risks
+      .map((r, i) => ({ ...r, key: r.key || `risk-${i}`, arr: comments[r.key || `risk-${i}`] || [] }))
+      .filter(r => r.arr.length);
+    if (riskItems.length) {
+      any = true;
+      lines.push(`## Risks — mitigations / responses`);
+      riskItems.forEach(r => {
+        lines.push(`### ${r.text || r.key}`);
+        pushList(r.arr);
+        lines.push("");
+      });
+    }
+
+    // Open questions — answers
+    const qs = meta.questions || [];
+    const qItems = qs
+      .map((q, i) => ({ ...q, key: q.key || `question-${i}`, arr: comments[q.key || `question-${i}`] || [] }))
+      .filter(q => q.arr.length);
+    if (qItems.length) {
+      any = true;
+      lines.push(`## Open questions — answers`);
+      qItems.forEach(q => {
+        lines.push(`### ${q.text || q.key}`);
+        pushList(q.arr);
+        lines.push("");
+      });
+    }
+
     const general = comments["__general"] || [];
     if (general.length) {
       any = true;
       lines.push(`## General`);
-      general.forEach(c => lines.push(`- ${c.text.replace(/\n/g, "\n  ")}`));
+      pushList(general);
       lines.push("");
     }
     if (!any) lines.push("_(no comments — nothing to feed back)_");
@@ -336,11 +530,17 @@
       } catch (e) { /* ignore */ }
     }
 
-    // Sections
-    $$(".plan-section").forEach(wireSection);
+    // Sections + panel items (any element with a step key)
+    $$("[data-step-key]").forEach(wireSection);
 
     // Code copy
     wireCodeCopy();
+
+    // Diagram zoom buttons (after mermaid has rendered SVGs)
+    wireDiagramZoom();
+    // Re-scan after a tick in case mermaid is still painting
+    setTimeout(wireDiagramZoom, 400);
+    setTimeout(wireDiagramZoom, 1200);
 
     // Top-level controls
     const exportBtn = $("#export-feedback");

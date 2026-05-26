@@ -554,11 +554,28 @@ function renderStep(step: PlanStep, index: number): string {
 </section>`;
 }
 
+function renderPanelItems(items: string[], keyPrefix: string, markerFn: (i: number) => string): string {
+	return items
+		.map((text, i) => {
+			const key = `${keyPrefix}-${i}`;
+			return `<li class="plan-panel__item" data-step-key="${escAttr(key)}">
+  <div class="plan-panel__item-head">
+    <span class="plan-panel__item-marker">${markerFn(i)}</span>
+    <div class="plan-panel__item-text">${renderMarkdown(text)}</div>
+    <button type="button" class="comment-btn" data-count="0" title="Add a comment / answer">💬 comment</button>
+  </div>
+</li>`;
+		})
+		.join("\n");
+}
+
 function renderRisks(risks?: string[]): string {
 	if (!risks || !risks.length) return "";
 	return `<aside class="plan-panel plan-panel--risks">
   <h2 class="plan-panel__title">Risks</h2>
-  <ul>${risks.map((r) => `<li>${renderMarkdown(r)}</li>`).join("")}</ul>
+  <ul class="plan-panel__list">
+${renderPanelItems(risks, "risk", () => "!")}
+  </ul>
 </aside>`;
 }
 
@@ -566,7 +583,9 @@ function renderOpenQuestions(qs?: string[]): string {
 	if (!qs || !qs.length) return "";
 	return `<aside class="plan-panel plan-panel--questions">
   <h2 class="plan-panel__title">Open Questions</h2>
-  <ul>${qs.map((q) => `<li>${renderMarkdown(q)}</li>`).join("")}</ul>
+  <ul class="plan-panel__list">
+${renderPanelItems(qs, "question", () => "?")}
+  </ul>
 </aside>`;
 }
 
@@ -611,6 +630,8 @@ function renderPlanHtml(plan: PlanDoc, options: {
 		version: options.version,
 		title: plan.title,
 		steps: plan.steps.map((s) => ({ key: s.key, title: s.title })),
+		risks: (plan.risks || []).map((text, i) => ({ key: `risk-${i}`, text })),
+		questions: (plan.open_questions || []).map((text, i) => ({ key: `question-${i}`, text })),
 		cwd: options.cwd,
 		feedbackUrl: options.feedbackUrl || "",
 		feedbackToken: options.feedbackToken || "",

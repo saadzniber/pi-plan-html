@@ -1,6 +1,6 @@
 {
   "name": "plan-html-cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Render AI agent plan-json blocks into commentable, beautifully designed HTML pages. Used by the Claude Code skill and any other agent.",
   "keywords": [
