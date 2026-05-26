@@ -1,0 +1,19 @@
+{
+  "title": "Plan Cancelled",
+  "context": "No implementation plan will be proposed for the previous request. Waiting for the next instruction.",
+  "header_chips": [
+    {
+      "label": "cancelled",
+      "tone": "warn"
+    }
+  ],
+  "steps": [
+    {
+      "key": "cancel",
+      "title": "Cancel current plan",
+      "body": "The previous detached notes UI fix plan is cancelled. No files will be changed.",
+      "files": [],
+      "verification": "No action required."
+    }
+  ]
+}

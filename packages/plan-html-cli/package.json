@@ -1,0 +1,47 @@
+{
+  "name": "plan-html-cli",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Render AI agent plan-json blocks into commentable, beautifully designed HTML pages. Used by the Claude Code skill and any other agent.",
+  "keywords": [
+    "plan",
+    "planning",
+    "html",
+    "ai",
+    "agent",
+    "claude",
+    "cli",
+    "design",
+    "commentable"
+  ],
+  "author": "Saad Zniber",
+  "license": "MIT",
+  "homepage": "https://github.com/saadzniber/pi-plan-html#readme",
+  "bugs": {
+    "url": "https://github.com/saadzniber/pi-plan-html/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saadzniber/pi-plan-html.git",
+    "directory": "packages/plan-html-cli"
+  },
+  "bin": {
+    "plan-html": "./bin/plan-html.js"
+  },
+  "main": "./src/render.js",
+  "exports": {
+    ".": "./src/render.js",
+    "./design-system": "./design-system"
+  },
+  "files": [
+    "bin",
+    "src",
+    "design-system"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

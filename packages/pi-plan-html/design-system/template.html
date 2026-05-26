@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{{TITLE}} · plan v{{VERSION}}</title>
+<link rel="stylesheet" href="{{ASSET_BASE}}/tokens.css" />
+<link rel="stylesheet" href="{{ASSET_BASE}}/components.css" />
+<link rel="stylesheet" href="{{ASSET_BASE}}/vendor/prism.css" />
+</head>
+<body>
+
+<div class="plan-doc">
+
+  <aside class="plan-toc" aria-label="Plan contents">
+    <div class="plan-toc__label">Plan v{{VERSION}}</div>
+    <ul class="plan-toc__list">
+      {{TOC}}
+    </ul>
+  </aside>
+
+  <main class="plan-doc__main">
+
+    <header class="plan-header">
+      <div class="plan-header__eyebrow">
+        <span class="dot"></span>
+        plan&nbsp;·&nbsp;v{{VERSION}}&nbsp;·&nbsp;{{GENERATED_AT}}
+      </div>
+      <h1 class="plan-header__title">{{TITLE}}</h1>
+      <p class="plan-header__context">{{CONTEXT}}</p>
+      <div class="plan-header__meta">
+        {{HEADER_CHIPS}}
+      </div>
+    </header>
+
+    <div class="plan-body">
+      {{BODY}}
+    </div>
+
+    {{RISKS}}
+    {{OPEN_QUESTIONS}}
+
+  </main>
+</div>
+
+<div class="plan-actionbar" role="toolbar" aria-label="Plan actions">
+  <span class="plan-actionbar__count" id="comment-count-display">
+    <strong>0</strong> comments
+  </span>
+  <button class="ghost" id="toggle-all-comments" type="button">Show all</button>
+  <button class="primary" id="export-feedback" type="button">Export feedback</button>
+</div>
+
+<div class="plan-toast" id="toast" role="status" aria-live="polite"></div>
+
+<script id="plan-data" type="application/json">{{PLAN_JSON}}</script>
+<script>window.PLAN_META = {{PLAN_META}};</script>
+<script src="{{ASSET_BASE}}/vendor/prism.js"></script>
+<script src="{{ASSET_BASE}}/vendor/mermaid.js"></script>
+<script src="{{ASSET_BASE}}/runtime.js"></script>
+
+</body>
+</html>

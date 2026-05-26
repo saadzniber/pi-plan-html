@@ -1,0 +1,78 @@
+/* Prism theme tuned to plan-design-system tokens.
+   Uses CSS variables so it adapts to light/dark automatically. */
+
+code[class*="language-"],
+pre[class*="language-"] {
+  color: var(--pds-fg);
+  font-family: var(--pds-font-mono);
+  text-shadow: none;
+  background: none;
+  text-align: left;
+  white-space: pre;
+  word-spacing: normal;
+  word-break: normal;
+  word-wrap: normal;
+  line-height: 1.55;
+  tab-size: 2;
+  hyphens: none;
+  font-size: 0.82rem;
+}
+
+pre[class*="language-"]::-moz-selection,
+pre[class*="language-"] ::-moz-selection,
+code[class*="language-"]::-moz-selection,
+code[class*="language-"] ::-moz-selection { background: var(--pds-accent-soft); }
+
+pre[class*="language-"]::selection,
+pre[class*="language-"] ::selection,
+code[class*="language-"]::selection,
+code[class*="language-"] ::selection { background: var(--pds-accent-soft); }
+
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata { color: var(--pds-fg-subtle); font-style: italic; }
+
+.token.punctuation { color: var(--pds-fg-muted); }
+
+.token.namespace { opacity: .7; }
+
+.token.property,
+.token.tag,
+.token.constant,
+.token.symbol,
+.token.deleted { color: var(--pds-danger); }
+
+.token.boolean,
+.token.number { color: var(--pds-warning); }
+
+.token.selector,
+.token.attr-name,
+.token.string,
+.token.char,
+.token.builtin,
+.token.inserted { color: var(--pds-success); }
+
+.token.operator,
+.token.entity,
+.token.url,
+.language-css .token.string,
+.style .token.string { color: var(--pds-info); }
+
+.token.atrule,
+.token.attr-value,
+.token.keyword { color: var(--pds-accent); font-weight: 600; }
+
+.token.function,
+.token.class-name { color: var(--pds-info); font-weight: 600; }
+
+.token.regex,
+.token.important,
+.token.variable { color: var(--pds-warning); }
+
+.token.important,
+.token.bold { font-weight: bold; }
+
+.token.italic { font-style: italic; }
+
+.token.entity { cursor: help; }

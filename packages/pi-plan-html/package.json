@@ -1,0 +1,40 @@
+{
+  "name": "pi-plan-html",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Pi extension that turns AI agent plans into commentable, beautifully designed HTML pages.",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "plan",
+    "planning",
+    "html",
+    "design",
+    "agent",
+    "ai",
+    "commentable"
+  ],
+  "author": "Saad Zniber",
+  "license": "MIT",
+  "homepage": "https://github.com/saadzniber/pi-plan-html#readme",
+  "bugs": {
+    "url": "https://github.com/saadzniber/pi-plan-html/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saadzniber/pi-plan-html.git",
+    "directory": "packages/pi-plan-html"
+  },
+  "files": [
+    "index.ts",
+    "design-system"
+  ],
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./design-system": "./design-system"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

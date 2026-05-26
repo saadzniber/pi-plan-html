@@ -1,0 +1,19 @@
+{
+  "name": "pi-plan-html-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Turn AI agent plans into commentable, beautifully designed HTML pages. Works with pi and Claude Code.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "pack-pi": "npm pack --workspace pi-plan-html",
+    "pack-cli": "npm pack --workspace plan-html-cli",
+    "pack-all": "npm run pack-pi && npm run pack-cli"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saadzniber/pi-plan-html.git"
+  },
+  "license": "MIT"
+}
