@@ -7,9 +7,10 @@
     "packages/*"
   ],
   "scripts": {
-    "pack-pi": "npm pack --workspace pi-plan-html",
-    "pack-cli": "npm pack --workspace plan-html-cli",
-    "pack-all": "npm run pack-pi && npm run pack-cli"
+    "sync": "./scripts/sync-design-system.sh",
+    "pack-pi": "npm run sync && npm pack --workspace pi-plan-html",
+    "pack-cli": "npm run sync && npm pack --workspace plan-html-cli",
+    "pack-all": "npm run sync && npm pack --workspaces"
   },
   "repository": {
     "type": "git",

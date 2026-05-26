@@ -512,6 +512,415 @@
     sections.forEach(s => io.observe(s));
   }
 
+  // ---------- Version diff ----------
+  //
+  // Toggles a "diff vs v(N-1)" view inside the same page. The previous
+  // plan-json is embedded into the page at render time (window.PREVIOUS_PLAN),
+  // so this works equally from disk and from the pi feedback server.
+  //
+  // Diff granularity: per-step (matched by `step.key`), then line-level
+  // diff on body text. Reordered keys show a "moved" badge.
+  const PLAN_DATA_EL = document.getElementById("plan-data");
+  let currentPlan = null;
+  try { currentPlan = PLAN_DATA_EL ? JSON.parse(PLAN_DATA_EL.textContent || "null") : null; }
+  catch { currentPlan = null; }
+  const previousPlan = (typeof window !== "undefined" && window.PREVIOUS_PLAN) || null;
+
+  function lineDiff(oldText, newText) {
+    // Simple line-LCS — good enough for prose markdown bodies in plans.
+    // Returns an array of { type: "same"|"add"|"del", text }.
+    const a = (oldText || "").split("\n");
+    const b = (newText || "").split("\n");
+    const n = a.length, m = b.length;
+    const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const out = [];
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { out.push({ type: "same", text: a[i] }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ type: "del", text: a[i] }); i++; }
+      else { out.push({ type: "add", text: b[j] }); j++; }
+    }
+    while (i < n) { out.push({ type: "del", text: a[i++] }); }
+    while (j < m) { out.push({ type: "add", text: b[j++] }); }
+    return out;
+  }
+
+  function diffBlockHtml(oldText, newText) {
+    if (!oldText && !newText) return "";
+    const diff = lineDiff(oldText, newText);
+    const hasChange = diff.some(d => d.type !== "same");
+    if (!hasChange) return "";
+    const rows = diff.map(d => {
+      const cls = d.type === "add" ? "diff-line diff-line--add"
+        : d.type === "del" ? "diff-line diff-line--del"
+        : "diff-line diff-line--same";
+      const marker = d.type === "add" ? "+" : d.type === "del" ? "−" : " ";
+      const safe = (d.text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return `<div class="${cls}"><span class="diff-line__marker">${marker}</span><span class="diff-line__text">${safe}</span></div>`;
+    }).join("");
+    return `<div class="plan-diff-block">${rows}</div>`;
+  }
+
+  function annotateSectionWithDiff(section, oldStep, newStep, status) {
+    if (section.dataset.diffAnnotated) return;
+    section.dataset.diffAnnotated = "1";
+
+    // Header badge
+    const head = section.querySelector(".plan-section__head");
+    if (head && !head.querySelector(".diff-badge") && status) {
+      const badge = document.createElement("span");
+      badge.className = `diff-badge diff-badge--${status.type}`;
+      badge.textContent = status.text;
+      head.querySelector(".plan-section__actions").insertAdjacentElement("beforebegin", badge);
+    }
+    section.classList.add("plan-section--diff", "plan-section--diff-" + (status ? status.type : "same"));
+
+    // Body diff (only if we have both versions)
+    if (oldStep && newStep) {
+      const body = section.querySelector(".plan-section__body");
+      const diffHtml = diffBlockHtml(oldStep.body || "", newStep.body || "");
+      if (diffHtml) {
+        const wrap = document.createElement("div");
+        wrap.className = "plan-section__diff";
+        wrap.innerHTML = `<div class="plan-section__diff-label">body diff vs v${(window.PLAN_META && window.PLAN_META.previousVersion) || "?"}</div>${diffHtml}`;
+        body.appendChild(wrap);
+      }
+    }
+  }
+
+  function renderRemovedStepsPanel(removedSteps) {
+    if (!removedSteps.length) return;
+    let host = document.querySelector(".plan-body");
+    if (!host) return;
+    const wrap = document.createElement("section");
+    wrap.className = "plan-removed-panel";
+    wrap.innerHTML = `<h2 class="plan-removed-panel__title">Removed since v${(window.PLAN_META && window.PLAN_META.previousVersion) || "?"}</h2>` +
+      removedSteps.map(s => `<div class="plan-removed-panel__item"><strong>${s.title || s.key}</strong>${s.body ? `<div class="muted">${s.body.split("\n")[0].slice(0, 180)}</div>` : ""}</div>`).join("");
+    host.appendChild(wrap);
+  }
+
+  let diffMode = false;
+  function applyDiff() {
+    if (!currentPlan || !previousPlan) return;
+    const oldByKey = new Map((previousPlan.steps || []).map(s => [s.key, s]));
+    const newByKey = new Map((currentPlan.steps || []).map(s => [s.key, s]));
+    const newOrder = (currentPlan.steps || []).map(s => s.key);
+    const oldOrder = (previousPlan.steps || []).map(s => s.key);
+
+    (currentPlan.steps || []).forEach((newStep, idx) => {
+      const oldStep = oldByKey.get(newStep.key);
+      const section = document.getElementById("step-" + newStep.key);
+      if (!section) return;
+      if (!oldStep) {
+        annotateSectionWithDiff(section, null, newStep, { type: "add", text: "new" });
+      } else {
+        const oldIdx = oldOrder.indexOf(newStep.key);
+        if (oldIdx !== idx) {
+          annotateSectionWithDiff(section, oldStep, newStep,
+            { type: "move", text: `moved from #${oldIdx + 1}` });
+        } else if ((oldStep.body || "") !== (newStep.body || "") ||
+                   (oldStep.title || "") !== (newStep.title || "")) {
+          annotateSectionWithDiff(section, oldStep, newStep,
+            { type: "change", text: "changed" });
+        } else {
+          annotateSectionWithDiff(section, oldStep, newStep, { type: "same", text: "unchanged" });
+        }
+      }
+    });
+
+    const removed = (previousPlan.steps || []).filter(s => !newByKey.has(s.key));
+    renderRemovedStepsPanel(removed);
+
+    document.body.classList.add("plan--diff-mode");
+  }
+
+  function clearDiff() {
+    document.body.classList.remove("plan--diff-mode");
+    $$(".plan-section--diff").forEach((sec) => {
+      sec.classList.remove("plan-section--diff", "plan-section--diff-add",
+        "plan-section--diff-change", "plan-section--diff-move", "plan-section--diff-same");
+      delete sec.dataset.diffAnnotated;
+      sec.querySelectorAll(".diff-badge, .plan-section__diff").forEach(el => el.remove());
+    });
+    document.querySelectorAll(".plan-removed-panel").forEach(el => el.remove());
+  }
+
+  function toggleDiff() {
+    diffMode = !diffMode;
+    const btn = $("#toggle-diff");
+    if (diffMode) {
+      applyDiff();
+      if (btn) btn.textContent = `Hide diff`;
+    } else {
+      clearDiff();
+      if (btn) btn.textContent = `Diff vs v${(window.PLAN_META && window.PLAN_META.previousVersion) || "?"}`;
+    }
+  }
+
+  function wireDiff() {
+    const btn = $("#toggle-diff");
+    if (!btn) return;
+    if (!previousPlan) { btn.hidden = true; return; }
+    btn.hidden = false;
+    btn.textContent = `Diff vs v${(window.PLAN_META && window.PLAN_META.previousVersion) || "?"}`;
+    btn.addEventListener("click", toggleDiff);
+  }
+
+  // ---------- Share menu (PDF / Markdown / Rich Text / standalone HTML) ----------
+  function planToMarkdown() {
+    if (!currentPlan) return "";
+    const out = [];
+    out.push(`# ${currentPlan.title || "Plan"}`);
+    out.push("");
+    if (currentPlan.context) { out.push(currentPlan.context); out.push(""); }
+
+    (currentPlan.steps || []).forEach((s, i) => {
+      out.push(`## ${i + 1}. ${s.title}`);
+      out.push("");
+      if (s.body) { out.push(s.body); out.push(""); }
+      if (s.files && s.files.length) {
+        out.push("**Files**:");
+        s.files.forEach(f => out.push(`- \`${f}\``));
+        out.push("");
+      }
+      if (s.callouts && s.callouts.length) {
+        s.callouts.forEach(c => {
+          out.push(`> **${(c.title || (c.tone || "note")).toUpperCase()}**: ${c.body}`);
+        });
+        out.push("");
+      }
+      if (s.code && s.code.length) {
+        s.code.forEach(c => {
+          out.push("```" + (c.lang || ""));
+          out.push(c.source);
+          out.push("```");
+          out.push("");
+        });
+      }
+      if (s.verification) { out.push(`**Verify**: ${s.verification}`); out.push(""); }
+
+      const cs = comments[s.key] || [];
+      if (cs.length) {
+        out.push("**Comments**:");
+        cs.forEach(c => out.push(`- 💬 ${c.text}`));
+        out.push("");
+      }
+    });
+
+    if (currentPlan.risks && currentPlan.risks.length) {
+      out.push("## Risks");
+      currentPlan.risks.forEach((r, i) => {
+        out.push(`- ${r}`);
+        const cs = comments[`risk-${i}`] || [];
+        cs.forEach(c => out.push(`  - 💬 ${c.text}`));
+      });
+      out.push("");
+    }
+    if (currentPlan.open_questions && currentPlan.open_questions.length) {
+      out.push("## Open questions");
+      currentPlan.open_questions.forEach((q, i) => {
+        out.push(`- ${q}`);
+        const cs = comments[`question-${i}`] || [];
+        cs.forEach(c => out.push(`  - 💬 ${c.text}`));
+      });
+      out.push("");
+    }
+
+    return out.join("\n");
+  }
+
+  async function copyAsMarkdown() {
+    try {
+      await navigator.clipboard.writeText(planToMarkdown());
+      toast("copied as markdown — paste into Google Docs / Notion / Slack");
+    } catch {
+      toast("clipboard blocked — try the Download HTML option");
+    }
+  }
+
+  async function copyAsRichText() {
+    // Compose a minimal HTML representation that pastes well into rich-text editors.
+    const md = planToMarkdown();
+    // Use a tiny inline conversion: headings, bold, lists, code fences.
+    const html = mdToInlineHtml(md);
+    const plain = md;
+    try {
+      if (window.ClipboardItem) {
+        const item = new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([plain], { type: "text/plain" }),
+        });
+        await navigator.clipboard.write([item]);
+        toast("copied as rich text — paste into Gmail / Google Docs / Word");
+      } else {
+        await navigator.clipboard.writeText(plain);
+        toast("rich text not supported in this browser — markdown copied instead");
+      }
+    } catch {
+      toast("clipboard blocked — try the Download HTML option");
+    }
+  }
+
+  function mdToInlineHtml(md) {
+    const lines = md.split("\n");
+    const out = [];
+    let inCode = false;
+    let inList = false;
+    function closeList() { if (inList) { out.push("</ul>"); inList = false; } }
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.startsWith("```")) {
+        if (inCode) { out.push("</code></pre>"); inCode = false; }
+        else { closeList(); out.push('<pre style="background:#f6f8fa;padding:12px;border-radius:6px;font-family:monospace;font-size:13px"><code>'); inCode = true; }
+        continue;
+      }
+      if (inCode) { out.push(escForHtml(line)); continue; }
+      if (/^#\s/.test(line)) { closeList(); out.push(`<h1 style="font-size:24px;font-weight:600">${escForHtml(line.replace(/^#\s/, ""))}</h1>`); continue; }
+      if (/^##\s/.test(line)) { closeList(); out.push(`<h2 style="font-size:18px;font-weight:600;margin-top:18px">${escForHtml(line.replace(/^##\s/, ""))}</h2>`); continue; }
+      if (/^- /.test(line)) {
+        if (!inList) { out.push('<ul style="margin:8px 0 8px 20px">'); inList = true; }
+        const itemText = line.replace(/^- /, "");
+        out.push(`<li>${inlineMd(itemText)}</li>`);
+        continue;
+      }
+      closeList();
+      if (line.trim() === "") { out.push("<br>"); continue; }
+      out.push(`<p style="margin:6px 0">${inlineMd(line)}</p>`);
+    }
+    closeList();
+    if (inCode) out.push("</code></pre>");
+    return `<div style="font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.55;color:#222">${out.join("\n")}</div>`;
+  }
+  function inlineMd(s) {
+    let t = escForHtml(s);
+    t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    t = t.replace(/`([^`]+)`/g, '<code style="background:#f0f1f3;padding:1px 5px;border-radius:4px;font-family:monospace;font-size:0.9em">$1</code>');
+    return t;
+  }
+
+  async function downloadStandaloneHtml() {
+    // Take the current document, inline all external CSS / JS, drop <script src=...>
+    // so the file works on a different machine with no network.
+    const html = await buildStandaloneHtml();
+    const blob = new Blob([html], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safe = (currentPlan && currentPlan.title || "plan")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+    a.href = url;
+    a.download = `${safe}-v${(window.PLAN_META && window.PLAN_META.version) || 1}.standalone.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast("standalone HTML downloaded");
+  }
+
+  async function buildStandaloneHtml() {
+    // Clone the document so we don't disturb the live page.
+    const doc = document.cloneNode(true);
+
+    // Inline each <link rel="stylesheet" href="..."> as a <style> block.
+    const links = [...doc.querySelectorAll('link[rel="stylesheet"]')];
+    for (const link of links) {
+      try {
+        const r = await fetch(link.href);
+        const css = await r.text();
+        const style = doc.createElement("style");
+        style.textContent = css;
+        link.parentNode.replaceChild(style, link);
+      } catch { /* leave the link if fetch fails */ }
+    }
+
+    // Strip <script src> (mermaid, prism, runtime) — diagrams in the page
+    // have already been rendered to SVG. The download is a snapshot, not interactive.
+    [...doc.querySelectorAll("script[src]")].forEach(s => s.remove());
+
+    // Strip the iframe srcdoc-based mockups? Leave them — they're self-contained.
+    // Strip the action bar so the standalone file doesn't show non-working controls.
+    const bar = doc.querySelector(".plan-actionbar");
+    if (bar) bar.remove();
+    const shareMenu = doc.querySelector(".share-menu");
+    if (shareMenu) shareMenu.remove();
+    const diagramModal = doc.querySelector(".diagram-modal");
+    if (diagramModal) diagramModal.remove();
+    // Hide comment buttons too — they don't work without runtime.js.
+    [...doc.querySelectorAll(".comment-btn")].forEach(b => b.remove());
+
+    return "<!doctype html>\n" + doc.documentElement.outerHTML;
+  }
+
+  function wireShare() {
+    const btn = $("#open-share");
+    const menu = $("#share-menu");
+    if (!btn || !menu) return;
+    let open = false;
+    function setOpen(v) {
+      open = v;
+      menu.hidden = !v;
+      requestAnimationFrame(() => menu.classList.toggle("open", v));
+      btn.setAttribute("aria-expanded", v ? "true" : "false");
+    }
+    btn.addEventListener("click", () => setOpen(!open));
+    document.addEventListener("click", (e) => {
+      if (!open) return;
+      if (menu.contains(e.target) || btn.contains(e.target)) return;
+      setOpen(false);
+    });
+    menu.addEventListener("click", async (e) => {
+      const item = e.target.closest("[data-act]");
+      if (!item) return;
+      const act = item.dataset.act;
+      setOpen(false);
+      if (act === "pdf") window.print();
+      else if (act === "md") await copyAsMarkdown();
+      else if (act === "rtf") await copyAsRichText();
+      else if (act === "html") await downloadStandaloneHtml();
+    });
+  }
+
+  // ---------- Mermaid (with per-diagram error catching) ----------
+  function escForHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  async function safeMermaidRun() {
+    if (!window.mermaid || typeof window.mermaid.render !== "function") return;
+    const nodes = $$(".plan-diagram pre.mermaid, .plan-diagram .mermaid");
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      const wrap = node.closest(".plan-diagram");
+      const src = (node.textContent || "").trim();
+      if (!src) continue;
+      const id = "mmd-" + Date.now().toString(36) + "-" + i;
+      try {
+        const { svg } = await window.mermaid.render(id, src);
+        // Replace the <pre> with the rendered SVG, keeping any siblings
+        // (like the zoom button we add later).
+        node.outerHTML = svg;
+      } catch (err) {
+        if (!wrap) continue;
+        const msg = (err && (err.message || err.str || String(err))) || "Unknown mermaid error";
+        wrap.classList.add("plan-diagram--error");
+        // Preserve any pre-existing zoom button by stripping just the failed pre.
+        node.outerHTML = `
+          <div class="plan-diagram-error__head">
+            <span aria-hidden="true">⚠</span>
+            <span>Diagram syntax error</span>
+          </div>
+          <div class="plan-diagram-error__msg">${escForHtml(msg).split("\n")[0]}</div>
+          <pre class="plan-diagram-error__src">${escForHtml(src)}</pre>`;
+      }
+    }
+  }
+
   // ---------- Init ----------
   function init() {
     // Mermaid init (if loaded)
@@ -526,7 +935,10 @@
               .getPropertyValue("--pds-font-mono").trim() || "monospace",
           },
         });
-        window.mermaid.run({ querySelector: ".plan-diagram pre.mermaid, .plan-diagram .mermaid" });
+        // Render each diagram in its own try/catch so a single broken
+        // diagram doesn't kill the others. Errors show a styled callout
+        // with the parser message + the source.
+        safeMermaidRun();
       } catch (e) { /* ignore */ }
     }
 
@@ -559,6 +971,8 @@
     refreshCounts();
     wireScrollSpy();
     wireMockupResize();
+    wireDiff();
+    wireShare();
   }
 
   if (document.readyState === "loading") {

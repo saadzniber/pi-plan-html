@@ -525,3 +525,156 @@ blockquote {
   header, footer { padding: 12px 16px; }
   h1 { font-size: 22px; }
 }
+
+/* ============================================================
+   Dark mode — driven by the same prefers-color-scheme as the plan page.
+   Goal: mockups look like polished dark products (Linear, Vercel, Raycast),
+   not inverted colors.
+   ============================================================ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --m-bg:           #0e1014;
+    --m-surface:      #161a21;
+    --m-surface-alt:  #1d2229;
+    --m-fg:           #d8dde6;
+    --m-fg-strong:    #f3f5f9;
+    --m-fg-muted:     #8a93a0;
+    --m-fg-subtle:    #5d6571;
+    --m-border:       #242a33;
+    --m-border-strong:#323a45;
+    --m-divider:      #1b2027;
+
+    --m-accent:       #818cf8;
+    --m-accent-hover: #a5b4fc;
+    --m-accent-fg:    #0e1014;
+    --m-accent-soft:  #1e1e3e;
+    --m-accent-ring:  rgba(129, 140, 248, 0.25);
+
+    --m-success:      #34d399;
+    --m-success-soft: #052e1c;
+    --m-warn:         #fbbf24;
+    --m-warn-soft:    #3a2706;
+    --m-danger:       #f87171;
+    --m-danger-soft:  #3b1212;
+
+    --m-shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.4);
+    --m-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3);
+    --m-shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+    --m-shadow-lg: 0 16px 32px -8px rgba(0, 0, 0, 0.6), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
+  }
+
+  /* Body / typography stays readable */
+  body { color: var(--m-fg); background: var(--m-bg); }
+  h1, h2, h3, h4, h5, h6 { color: var(--m-fg-strong); }
+  strong, b { color: var(--m-fg-strong); }
+
+  /* Headers and footers — slightly elevated above body */
+  header { border-bottom-color: var(--m-border); box-shadow: none; }
+  footer { background: var(--m-surface); border-top-color: var(--m-border); }
+
+  /* Cards and main sections — elevated dark surfaces */
+  main > section,
+  main > article,
+  .card {
+    background: var(--m-surface);
+    border-color: var(--m-border);
+  }
+  main { background: var(--m-bg); }
+
+  /* Inputs adopt the surface depth pattern */
+  input[type="text"], input[type="search"], input[type="email"],
+  input[type="password"], input[type="number"], input[type="url"],
+  input[type="tel"], input[type="date"], input[type="time"],
+  textarea, select {
+    background: var(--m-bg);
+    color: var(--m-fg);
+    border-color: var(--m-border-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
+  }
+  input::placeholder, textarea::placeholder { color: var(--m-fg-subtle); }
+
+  input[type="search"] {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235d6571' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='7'/><path d='m20 20-3-3'/></svg>");
+  }
+  select {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%238a93a0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  }
+
+  /* Buttons: outline buttons get dark surface, primary keeps gradient but darker */
+  button, .btn, input[type="submit"], input[type="button"] {
+    background: var(--m-surface);
+    color: var(--m-fg-strong);
+    border-color: var(--m-border-strong);
+  }
+  button:hover, .btn:hover {
+    background: var(--m-surface-alt);
+    border-color: #3e4654;
+  }
+  button[data-variant="primary"], .btn.primary {
+    background: linear-gradient(180deg, #8b94fa 0%, var(--m-accent) 100%);
+    color: #0e1014;
+    border-color: var(--m-accent);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    text-shadow: none;
+  }
+  button[data-variant="primary"]:hover, .btn.primary:hover {
+    background: linear-gradient(180deg, var(--m-accent-hover) 0%, var(--m-accent) 100%);
+    border-color: var(--m-accent-hover);
+  }
+  button[data-variant="ghost"], .btn.ghost {
+    background: transparent;
+    color: var(--m-fg-muted);
+  }
+  button[data-variant="ghost"]:hover, .btn.ghost:hover {
+    background: var(--m-surface-alt);
+    color: var(--m-fg-strong);
+  }
+
+  /* Checkbox / radio cards */
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) {
+    background: var(--m-surface);
+    border-color: var(--m-border);
+  }
+  label:has(> input[type="checkbox"]):hover,
+  label:has(> input[type="radio"]):hover {
+    background: var(--m-surface-alt);
+    border-color: var(--m-border-strong);
+  }
+  label:has(> input[type="checkbox"]:checked),
+  label:has(> input[type="radio"]:checked) {
+    background: var(--m-accent-soft);
+    border-color: var(--m-accent);
+  }
+
+  /* Tables */
+  table { background: var(--m-surface); border-color: var(--m-border); }
+  thead { background: var(--m-surface-alt); }
+  th { color: var(--m-fg-muted); }
+  th, td { border-color: var(--m-divider); }
+  tbody tr:hover { background: var(--m-surface-alt); }
+
+  /* Code chips */
+  code, kbd, samp { background: var(--m-surface-alt); color: var(--m-fg-strong); border-color: var(--m-border); }
+  kbd, .kbd { background: var(--m-surface); box-shadow: 0 1px 0 #000, inset 0 -1px 0 #1a1d24; }
+
+  /* Pills */
+  .pill, .badge { background: var(--m-surface-alt); color: var(--m-fg-muted); }
+  .pill.primary, .badge.primary { background: var(--m-accent-soft); color: var(--m-accent-hover); }
+  .pill.success, .badge.success { background: var(--m-success-soft); color: var(--m-success); }
+  .pill.warn, .badge.warn { background: var(--m-warn-soft); color: var(--m-warn); }
+  .pill.danger, .badge.danger { background: var(--m-danger-soft); color: var(--m-danger); }
+
+  /* Blockquote */
+  blockquote { background: var(--m-surface); border-left-color: var(--m-accent); color: var(--m-fg); }
+
+  /* Avatars use lighter accent so initials stay legible */
+  .avatar { border-color: var(--m-bg); }
+
+  /* Empty state */
+  .empty { background: var(--m-surface); border-color: var(--m-border-strong); }
+
+  /* Toggle switch */
+  .switch::after { background: var(--m-border-strong); }
+  .switch::before { background: #d8dde6; }
+}

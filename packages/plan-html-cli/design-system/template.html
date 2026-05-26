@@ -48,13 +48,35 @@
     <strong>0</strong> comments
   </span>
   <button class="ghost" id="toggle-all-comments" type="button">Show all</button>
+  <button class="ghost" id="toggle-diff" type="button" hidden>Diff vs v…</button>
+  <button class="ghost" id="open-share" type="button">Share ▾</button>
   <button class="primary" id="export-feedback" type="button">Export feedback</button>
 </div>
 
 <div class="plan-toast" id="toast" role="status" aria-live="polite"></div>
 
+<div class="share-menu" id="share-menu" role="menu" aria-label="Share plan" hidden>
+  <button class="share-menu__item" data-act="pdf" type="button">
+    <span class="share-menu__icon">⎙</span>
+    <span class="share-menu__body"><strong>Save as PDF</strong><span class="muted">Print dialog · comments inline · self-contained</span></span>
+  </button>
+  <button class="share-menu__item" data-act="md" type="button">
+    <span class="share-menu__icon">M↓</span>
+    <span class="share-menu__body"><strong>Copy as Markdown</strong><span class="muted">Paste into Google Docs · Notion · Linear · Slack</span></span>
+  </button>
+  <button class="share-menu__item" data-act="rtf" type="button">
+    <span class="share-menu__icon">R↓</span>
+    <span class="share-menu__body"><strong>Copy as Rich Text</strong><span class="muted">Paste into Gmail · Google Docs · Word</span></span>
+  </button>
+  <button class="share-menu__item" data-act="html" type="button">
+    <span class="share-menu__icon">⤓</span>
+    <span class="share-menu__body"><strong>Download standalone HTML</strong><span class="muted">Single file · all CSS inlined · diagrams as SVG</span></span>
+  </button>
+</div>
+
 <script id="plan-data" type="application/json">{{PLAN_JSON}}</script>
 <script>window.PLAN_META = {{PLAN_META}};</script>
+<script>window.PREVIOUS_PLAN = {{PREVIOUS_PLAN}};</script>
 <script src="{{ASSET_BASE}}/vendor/prism.js"></script>
 <script src="{{ASSET_BASE}}/vendor/mermaid.js"></script>
 <script src="{{ASSET_BASE}}/runtime.js"></script>

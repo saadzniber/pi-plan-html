@@ -614,6 +614,8 @@ function renderPlanHtml(plan: PlanDoc, options: {
 	cwd: string;
 	feedbackUrl?: string;
 	feedbackToken?: string;
+	previousPlan?: PlanDoc | null;
+	previousVersion?: number;
 }): string {
 	const tplPath = join(DESIGN_SYSTEM_DIR, "template.html");
 	if (!existsSync(tplPath)) {
@@ -625,6 +627,7 @@ function renderPlanHtml(plan: PlanDoc, options: {
 	const template = readFileSync(tplPath, "utf8");
 
 	const body = plan.steps.map(renderStep).join("\n\n");
+	const hasPrev = !!options.previousPlan;
 	const meta = {
 		planId: options.planId,
 		version: options.version,
@@ -635,6 +638,10 @@ function renderPlanHtml(plan: PlanDoc, options: {
 		cwd: options.cwd,
 		feedbackUrl: options.feedbackUrl || "",
 		feedbackToken: options.feedbackToken || "",
+		hasPrevious: hasPrev,
+		previousVersion: hasPrev
+			? (options.previousVersion ?? Math.max(1, options.version - 1))
+			: null,
 	};
 
 	return template
@@ -649,6 +656,9 @@ function renderPlanHtml(plan: PlanDoc, options: {
 		.replace(/\{\{OPEN_QUESTIONS\}\}/g, renderOpenQuestions(plan.open_questions))
 		.replace(/\{\{PLAN_JSON\}\}/g, JSON.stringify(plan).replace(/</g, "\\u003c"))
 		.replace(/\{\{PLAN_META\}\}/g, JSON.stringify(meta).replace(/</g, "\\u003c"))
+		.replace(/\{\{PREVIOUS_PLAN\}\}/g, hasPrev
+			? JSON.stringify(options.previousPlan).replace(/</g, "\\u003c")
+			: "null")
 		.replace(/\{\{ASSET_BASE\}\}/g, options.assetBase);
 }
 

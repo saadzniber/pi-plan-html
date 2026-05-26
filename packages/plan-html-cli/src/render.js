@@ -449,13 +449,16 @@ export function normalizePlan(raw) {
  * Render a normalized PlanDoc to HTML.
  *
  * options:
- *   planId         — unique id for the rendered page (default: derived from title + timestamp)
- *   version        — version number (default: 1)
- *   assetBase      — relative or absolute path used for asset URLs in the page (default: design system dir)
- *   cwd            — repo root, embedded in plan meta (default: process.cwd())
- *   feedbackUrl    — optional feedback server endpoint (CLI omits by default)
- *   feedbackToken  — optional feedback server token
+ *   planId          — unique id for the rendered page (default: derived from title + timestamp)
+ *   version         — version number (default: 1)
+ *   assetBase       — relative or absolute path used for asset URLs in the page (default: design system dir)
+ *   cwd             — repo root, embedded in plan meta (default: process.cwd())
+ *   feedbackUrl     — optional feedback server endpoint (CLI omits by default)
+ *   feedbackToken   — optional feedback server token
  *   designSystemDir — override path to design-system/ (default: bundled)
+ *   previousPlan    — optional PlanDoc of the previous version (embedded so runtime.js
+ *                     can power the in-page Diff toggle without a fetch)
+ *   previousVersion — number to display for the previous plan (default: version-1)
  */
 export function renderPlanHtml(plan, options = {}) {
 	const designSystemDir = options.designSystemDir || DEFAULT_DESIGN_SYSTEM_DIR;
@@ -474,6 +477,7 @@ export function renderPlanHtml(plan, options = {}) {
 	const cwd = options.cwd || process.cwd();
 
 	const body = plan.steps.map((s, i) => renderStep(s, i, designSystemDir)).join("\n\n");
+	const hasPrev = !!(options.previousPlan && typeof options.previousPlan === "object");
 	const meta = {
 		planId,
 		version,
@@ -484,6 +488,8 @@ export function renderPlanHtml(plan, options = {}) {
 		cwd,
 		feedbackUrl: options.feedbackUrl || "",
 		feedbackToken: options.feedbackToken || "",
+		hasPrevious: hasPrev,
+		previousVersion: hasPrev ? (options.previousVersion ?? Math.max(1, version - 1)) : null,
 	};
 
 	return template
@@ -498,5 +504,8 @@ export function renderPlanHtml(plan, options = {}) {
 		.replace(/\{\{OPEN_QUESTIONS\}\}/g, renderOpenQuestions(plan.open_questions))
 		.replace(/\{\{PLAN_JSON\}\}/g, JSON.stringify(plan).replace(/</g, "\\u003c"))
 		.replace(/\{\{PLAN_META\}\}/g, JSON.stringify(meta).replace(/</g, "\\u003c"))
+		.replace(/\{\{PREVIOUS_PLAN\}\}/g, hasPrev
+			? JSON.stringify(options.previousPlan).replace(/</g, "\\u003c")
+			: "null")
 		.replace(/\{\{ASSET_BASE\}\}/g, assetBase);
 }

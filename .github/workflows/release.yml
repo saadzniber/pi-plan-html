@@ -20,6 +20,15 @@ jobs:
           registry-url: "https://registry.npmjs.org"
       - run: npm install
 
+      - name: Sync design-system into plan-html-cli
+        run: |
+          ./scripts/sync-design-system.sh
+          if ! git diff --quiet -- packages/plan-html-cli/design-system/; then
+            echo "::error::design-system drift detected. Run scripts/sync-design-system.sh and commit before tagging."
+            git diff --stat -- packages/plan-html-cli/design-system/
+            exit 1
+          fi
+
       - name: Publish pi-plan-html (skip if already published)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -19,6 +19,7 @@ The user wants a plan, **not** an implementation. Behave as if write/edit tools 
 - Spend the first part of the session understanding the codebase: what's there, what convention is in use, what the user is probably trying to accomplish. Use `Read`, `Bash` (read-only), `Grep`, `Glob`, and parallel `Agent`/`Explore` calls as needed.
 - Once you understand the request, produce a single ```` ```plan-json ```` fenced block — no other code fences, no prose after it. The schema is below.
 - Save the JSON to `<repo-root>/.pi/plans/<slug>-v1.json` so the convention matches pi. The slug is `<timestamp>-<short-name>`; example: `2026-05-26T10-15-30-add-auth-v1.json`.
+- **Validate diagrams before rendering**: run `plan-html validate <path>` after writing the JSON. If it reports errors, fix the mermaid source and re-run validate. Cap retries at 2 — if you still can't get it to pass, remove the offending `diagram` field and add an entry under `open_questions` asking the user to clarify the intent.
 - Render it: `plan-html render <repo-root>/.pi/plans/<slug>-v1.json --open`. The CLI writes `<slug>-v1.html` next to the JSON and opens it in the user's browser.
 - End your turn. Wait for `/plan-iterate` or `/plan-approve`.
 
@@ -87,7 +88,7 @@ Emit **one** fenced block — and nothing else after it:
 - **`steps[].files[]`** — files touched (created/edited/deleted). Don't list files only being read.
 - **`steps[].callouts[]`** — annotated cards. `tone`: `note | warn | risk | ok`. Use for gotchas, ordering constraints.
 - **`steps[].code[]`** — illustrative snippets, 5–20 lines. `lang` must be Prism-supported (`ts, tsx, js, json, css, html, py, rs, go, sh, sql, md, yaml, …`).
-- **`steps[].mockup`** — realistic HTML UI mockup rendered in a sandboxed iframe. Object form: `{ frame, title, viewport, html, css }`. `frame`: `window` (default — macOS desktop chrome) `| browser` (URL bar) `| phone` (mobile bezel) `| none` (chrome-less card). The iframe ships with a preset stylesheet — plain semantic markup (`<header>`, `<section>`, `<button>`, `<input>`, `<table>`) already looks like a real product. Utility classes: `.row .col .spacer .muted .pill .card`. Button variants: `data-variant="primary|ghost"`. Do NOT include `<script>` tags (stripped). Use this instead of ASCII art.
+- **`steps[].mockup`** — realistic HTML UI mockup rendered in a sandboxed iframe. Object form: `{ frame, title, viewport, html, css }`. `frame`: `window` (default — macOS desktop chrome) `| browser` (URL bar) `| phone` (mobile bezel) `| none` (chrome-less card). The iframe ships with a preset stylesheet — plain semantic markup (`<header>`, `<section>`, `<button>`, `<input>`, `<table>`) already looks like a real product. Utility classes: `.row .col .spacer .muted .pill .card .avatar .switch .empty`. Button variants: `data-variant="primary|ghost|danger"`. Do NOT include `<script>` tags (stripped). Use this instead of ASCII art. **Reuse snippets** from the library (login, empty state, settings list with toggles, data table, pricing tiers, modal, banner, avatar stack, stepper, drop zone, notification list, activity feed, search, status bar, command palette) — see `~/.claude/skills/plan-html/mockup-snippets.md` or `node_modules/pi-plan-html/design-system/mockup-snippets.md`.
 - **`steps[].diagram`** — Mermaid syntax (`flowchart`, `sequenceDiagram`, `classDiagram`, `stateDiagram`, `erDiagram`, `gantt`). Use for structural changes, not when prose is clearer.
 - **`steps[].verification`** — 1–2 sentences on how to confirm the step works.
 - **`risks[]`** — concrete > generic. "Migration locks users table for 4–7s" beats "could be slow."
@@ -103,3 +104,14 @@ The rendered page anchors comment threads by `step.key`. When the user comments 
 - Filenames: `<base>-v<N>.json` + `<base>-v<N>.html`.
 - Feedback exports to: `<repo-root>/.pi/plans/feedback.md`.
 - pi users and Claude Code users can hand plans back and forth.
+
+## What the user can do in the rendered page
+
+The rendered HTML includes a **Share menu** in the action bar that the user can trigger themselves — no agent action required:
+
+- **Save as PDF** — opens the print dialog with a tuned print stylesheet (action bar / sidebar / comment composers hidden; comments inline under each step).
+- **Copy as Markdown** — pastes cleanly into Google Docs (which auto-converts markdown), Notion, Linear, Slack canvas, email.
+- **Copy as Rich Text** — pastes with formatting into Gmail / Google Docs / Word.
+- **Download standalone HTML** — a single self-contained `.html` file with CSS inlined and diagrams pre-rendered as SVG. Works offline, on any machine.
+
+If the user has a previous version on disk (`<base>-v<N-1>.json`), the action bar also shows a **Diff vs v(N-1)** toggle that highlights added / changed / moved / removed steps inline. The CLI automatically detects and inlines the previous version at render time.

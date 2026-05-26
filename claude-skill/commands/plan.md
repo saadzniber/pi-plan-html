@@ -19,10 +19,15 @@ The user wants a **plan**, not an implementation. Switch to planning mode and fo
 3. Determine the repo root (`git rev-parse --show-toplevel` if in a git repo, else `pwd`).
 4. Build a plan-json matching the schema in the `plan-html` skill (loaded automatically with this command).
 5. Save it to `<repo-root>/.pi/plans/<base>-v1.json` where `<base>` is `<timestamp>-<short-slug>`, e.g. `2026-05-26T10-15-30-add-auth`.
-6. Render and open it:
+6. **Validate mermaid before render**. Run:
+   ```sh
+   plan-html validate <repo-root>/.pi/plans/<base>-v1.json
+   ```
+   If it fails, fix the diagram source and re-run. Cap retries at 2. After that, drop the broken diagram and add an `open_questions` entry asking the user.
+7. Render and open it:
    ```sh
    plan-html render <repo-root>/.pi/plans/<base>-v1.json --open
    ```
-7. End your turn with one short sentence confirming the plan opened, naming the file path. Do NOT explain the plan in chat — the HTML is the artifact.
+8. End your turn with one short sentence confirming the plan opened, naming the file path. Do NOT explain the plan in chat — the HTML is the artifact.
 
 Wait for `/plan-iterate` (revise from comments) or `/plan-approve` (execute).
